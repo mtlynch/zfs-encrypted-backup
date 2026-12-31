@@ -25,14 +25,15 @@ for DATASET in "${DATASETS[@]}"; do
   zfs snapshot "${INCREMENTAL_SNAPSHOT}"
 
   # Find the most recent full snapshot.
-  # Use find to handle nested datasets (datasets with forward slashes).
-  BASE_SNAPSHOT_FILE="$(find "${FULL_SNAPSHOTS_DIR}" -name "${DATASET}@*" -type f | sort | tail -1)"
+  # Use -path, not -name, because -name never matches a pattern that contains
+  # a slash, as nested datasets do.
+  BASE_SNAPSHOT_FILE="$(find "${FULL_SNAPSHOTS_DIR}" -path "${FULL_SNAPSHOTS_DIR}/${DATASET}@*" -type f | sort | tail -1)"
   if [[ -z "${BASE_SNAPSHOT_FILE}" ]]; then
     >&2 echo "Couldn't find full snapshot for dataset: ${DATASET}"
     exit 1
   fi
-  BASE_SNAPSHOT_FILENAME="$(basename "${BASE_SNAPSHOT_FILE}")"
-  BASE_SNAPSHOT="${POOL}/${BASE_SNAPSHOT_FILENAME}"
+  # Keep the full dataset path, not only the basename, for nested datasets.
+  BASE_SNAPSHOT="${POOL}/${BASE_SNAPSHOT_FILE#"${FULL_SNAPSHOTS_DIR}/"}"
 
   # Write the incremental snapshot to a file.
   OUTPUT_FILENAME="${INCREMENTAL_SNAPSHOT//${POOL}\//}"
